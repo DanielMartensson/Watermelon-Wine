@@ -85,20 +85,11 @@
 		label = "hdmi";
 		type = "a";
 		hdmi-pwr-supply = <&scmi_v5v_hdmi>;
-
-		port{
-
-			hdmi_connector_in:endpoint{
-				remote-endpoint = <&adv7535_out>;
-			};
-		};
 	};
 
 	sound{
 		compatible = "audio-graph-card";
-		label = "STM32MP25-DK";
-		dais = <&i2s2_port &mdf1_port0 &mdf1_port1>;
-		status = "okay";
+		status = "disable";
 	};
 
 	/* USER CODE END root */
@@ -404,29 +395,6 @@
 	/* USER CODE BEGIN csi */
 	vdd-supply = <&scmi_vddcore>;
 	vdda18-supply = <&scmi_v1v8>;
-
-	ports{
-		#address-cells = <1>;
-		#size-cells = <0>;
-
-		port@0{
-			reg = <0>;
-
-			csi_sink:endpoint{
-				remote-endpoint = <&imx335_ep>;
-				data-lanes = <1 2>;
-				bus-type = <4>;
-			};
-		};
-
-		port@1{
-			reg = <1>;
-
-			csi_source:endpoint{
-				remote-endpoint = <&dcmipp_0>;
-			};
-		};
-	};
 	/* USER CODE END csi */
 };
 
@@ -435,13 +403,6 @@
 
 	/* USER CODE BEGIN dcmipp */
 
-	port{
-
-		dcmipp_0:endpoint{
-			remote-endpoint = <&csi_source>;
-			bus-type = <4>;
-		};
-	};
 	/* USER CODE END dcmipp */
 };
 
@@ -451,27 +412,6 @@
 	/* USER CODE BEGIN dsi */
 	vdd-supply = <&scmi_vddcore>;
 	vdda18-supply = <&scmi_v1v8>;
-
-	ports{
-		#address-cells = <1>;
-		#size-cells = <0>;
-
-		port@0{
-			reg = <0>;
-
-			dsi_in:endpoint{
-				remote-endpoint = <&ltdc_ep0_out>;
-			};
-		};
-
-		port@1{
-			reg = <1>;
-
-			dsi_out1:endpoint{
-				remote-endpoint = <&adv7535_in>;
-			};
-		};
-	};
 	/* USER CODE END dsi */
 };
 
@@ -550,15 +490,6 @@
 	status = "okay";
 
 	/* USER CODE BEGIN i2s2 */
-
-	i2s2_port:port{
-
-		i2s2_endpoint:endpoint{
-			remote-endpoint = <&adv7535_tx_endpoint>;
-			format = "i2s";
-			mclk-fs = <256>;
-		};
-	};
 	/* USER CODE END i2s2 */
 };
 
@@ -588,16 +519,6 @@
 	port{
 		#address-cells = <1>;
 		#size-cells = <0>;
-
-		ltdc_ep0_out:endpoint@0{
-			reg = <0>;
-			remote-endpoint = <&dsi_in>;
-		};
-
-		ltdc_ep1_out:endpoint@1{
-			reg = <1>;
-			remote-endpoint = <&lvds_in>;
-		};
 	};
 	/* USER CODE END ltdc */
 };
