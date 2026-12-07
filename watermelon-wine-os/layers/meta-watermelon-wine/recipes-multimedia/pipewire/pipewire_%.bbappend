@@ -33,6 +33,11 @@ do_install:append() {
 
 FILES:${PN} += "${sysconfdir}/tmpfiles.d/watermelon-seat-pipewire.conf"
 
-# pcm.!default in asound.conf is "type pipewire" now, so the plugin has to be
-# in the image; the seat had it already through the image's package set.
-RRECOMMENDS:${PN} += "alsa-plugins-pipewire"
+# pcm.!default in asound.conf is "type pipewire" now, so the ALSA side of
+# PipeWire has to be in the image. Under scarthgap that was alsa-plugins' own
+# subpackage, alsa-plugins-pipewire. Under wrynose alsa-plugins moved into
+# oe-core at 1.2.12 and that version carries no pipewire plugin at all, while
+# the two modules this needs, /usr/lib/alsa-lib/libasound_module_pcm_pipewire.so
+# and ..._ctl_pipewire.so, are shipped by this recipe's own pipewire-alsa package:
+# dpkg -S on the seat names pipewire-alsa for both files.
+RRECOMMENDS:${PN} += "pipewire-alsa"
