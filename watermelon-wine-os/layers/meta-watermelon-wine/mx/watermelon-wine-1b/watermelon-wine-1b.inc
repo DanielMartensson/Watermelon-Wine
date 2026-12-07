@@ -59,4 +59,3 @@ BOOTDEVICE_LABELS:append = " sdcard "
 # will be generated automatically by CubeMX
 #
 MACHINE_FEATURES:append = " m33copro"
-

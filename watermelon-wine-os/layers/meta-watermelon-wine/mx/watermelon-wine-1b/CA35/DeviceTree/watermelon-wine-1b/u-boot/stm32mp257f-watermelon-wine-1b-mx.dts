@@ -24,7 +24,7 @@
 /* USER CODE END includes */
 
 / {
-	model = "STMicroelectronics STM32MP257F-DK STM32CubeMX board - openstlinux-6.6-yocto-scarthgap-mpu-v26.02.18";
+	model = "STMicroelectronics STM32MP257F-DK STM32CubeMX board - openstlinux-6.18-yocto-wrynose-mpu-v26.11.06";
 	compatible = "st,stm32mp257f-watermelon-wine-1b-mx", "st,stm32mp257f-dk", "st,stm32mp257";
 
 	memory@80000000 {
@@ -101,10 +101,6 @@
 			bias-disable;
 			drive-push-pull;
 			slew-rate = <1>;
-			st,io-clk-edge = <0>;
-			st,io-retime = <0>;
-			st,io-delay-path = <0>;
-			st,io-delay = <0>;
 		};
 	};
 
@@ -124,10 +120,7 @@
 					 <STM32_PINMUX('H', 13, AF10)>; /* ETH1_RGMII_RXD3 */
 			bias-disable;
 			drive-push-pull;
-			st,io-clk-edge = <1>;
-			st,io-retime = <1>;
-			st,io-delay-path = <0>;
-			st,io-delay = <0>;
+			st,io-sync = "data on both edges";
 		};
 		pins2 {
 			pinmux = <STM32_PINMUX('A', 13, AF10)>, /* ETH1_RGMII_TX_CTL */
@@ -138,30 +131,15 @@
 			bias-disable;
 			drive-push-pull;
 			slew-rate = <3>;
-			st,io-clk-edge = <1>;
-			st,io-retime = <1>;
-			st,io-delay-path = <0>;
-			st,io-delay = <0>;
+			st,io-sync = "data on both edges";
 		};
 		pins3 {
-			pinmux = <STM32_PINMUX('A', 14, AF10)>; /* ETH1_RGMII_RX_CLK */
+			pinmux = <STM32_PINMUX('A', 14, AF10)>, /* ETH1_RGMII_RX_CLK */
+					 <STM32_PINMUX('C', 0, AF12)>; /* ETH1_RGMII_GTX_CLK */
 			bias-disable;
 			drive-push-pull;
-			st,io-clk-edge = <0>;
-			st,io-retime = <0>;
-			st,io-delay-path = <1>;
-			st,io-delay = <0>;
 		};
 		pins4 {
-			pinmux = <STM32_PINMUX('C', 0, AF12)>; /* ETH1_RGMII_GTX_CLK */
-			bias-disable;
-			drive-push-pull;
-			st,io-clk-edge = <0>;
-			st,io-retime = <0>;
-			st,io-delay-path = <0>;
-			st,io-delay = <0>;
-		};
-		pins5 {
 			pinmux = <STM32_PINMUX('H', 9, AF10)>; /* ETH1_RGMII_CLK125 */
 			bias-disable;
 			drive-push-pull;
@@ -355,31 +333,14 @@
 	/* USER CODE END dts */
 };
 
-&eth1 {
+&ethernet1 {
 	pinctrl-names = "default", "sleep";
 	pinctrl-0 = <&eth1_clk_pins_mx>, <&eth1_mdio_pins_mx>, <&eth1_rgmii_pins_mx>;
 	pinctrl-1 = <&eth1_clk_sleep_pins_mx>, <&eth1_mdio_sleep_pins_mx>, <&eth1_rgmii_sleep_pins_mx>;
 	status = "okay";
 
-	/* USER CODE BEGIN eth1 */
-	phy-mode = "rgmii-id";
-	max-speed = <1000>;
-	phy-handle = <&phy1_eth1>;
-	st,eth-ptp-from-rcc;
-	
-	mdio1{
-		#address-cells = <1>;
-		#size-cells = <0>;
-		compatible = "snps,dwmac-mdio";
-
-		phy1_eth1:ethernet-phy@1{
-			compatible = "ethernet-phy-id001c.c916";
-			/* No Reset pins */
-			realtek,eee-disable;
-			reg = <1>;
-		};
-	};
-	/* USER CODE END eth1 */
+	/* USER CODE BEGIN ethernet1 */
+	/* USER CODE END ethernet1 */
 };
 
 &gpu {
