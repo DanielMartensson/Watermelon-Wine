@@ -3,6 +3,7 @@ From: noname <noreply@example.com>
 Date: Fri, 15 May 2026 00:13:52 +0200
 Subject: [PATCH 3/4] Add INFO messages about entering functions
 
+Upstream-Status: Inappropriate [board bring-up]
 ---
  bl31/bl31_main.c                   | 12 +++++++++++-
  plat/st/stm32mp2/bl31_plat_setup.c |  2 ++

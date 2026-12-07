@@ -3,6 +3,7 @@ From: <noname@example.com>
 Date: Mon, 18 May 2026 17:56:13 +0200
 Subject: [PATCH] Add log console output for u-boot
 
+Upstream-Status: Inappropriate [board bring-up]
 ---
  configs/stm32mp25_defconfig | 5 +++++
  1 file changed, 5 insertions(+)

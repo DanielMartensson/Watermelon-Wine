@@ -3,6 +3,7 @@ From: noname <noreply@example.com>
 Date: Fri, 15 May 2026 14:08:19 +0200
 Subject: [PATCH 4/4] Add more INFO for more detalied approach
 
+Upstream-Status: Inappropriate [board bring-up]
 ---
  lib/el3_runtime/aarch64/context_mgmt.c | 27 ++++++++++++--------------
  plat/st/stm32mp2/bl31_plat_setup.c     |  1 +
