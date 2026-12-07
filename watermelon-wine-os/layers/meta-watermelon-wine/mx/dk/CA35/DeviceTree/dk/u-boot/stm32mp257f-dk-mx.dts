@@ -20,7 +20,13 @@
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/input.h>
 #include <dt-bindings/leds/common.h>
-#include <dt-bindings/rtc/rtc-stm32.h>
+/* CubeMX writes this include, the kernel no longer has it: linux-6.6 (scarthgap)
+   shipped include/dt-bindings/rtc/rtc-stm32.h, linux-6.18.37 (wrynose) has no
+   include/dt-bindings/rtc directory at all - not one file in that tree mentions
+   dt-bindings/rtc - and nothing in this file uses a macro from that header, only
+   CubeMX's own RIF_/MUX_ macros. So cpp stopped the .dtb build with
+   "dt-bindings/rtc/rtc-stm32.h: No such file or directory". Dropping it; CubeMX
+   puts it back when the project is regenerated, and it has to go then as well. */
 #include "stm32mp25-pinctrl.dtsi"
 /* USER CODE END includes */
 
