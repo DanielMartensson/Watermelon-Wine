@@ -29,7 +29,7 @@
 /* USER CODE END includes */
 
 / {
-	model = "STMicroelectronics STM32MP257F-DK STM32CubeMX board - openstlinux-6.6-yocto-scarthgap-mpu-v26.02.18";
+	model = "STMicroelectronics STM32MP257F-DK STM32CubeMX board - openstlinux-6.18-yocto-wrynose-mpu-v26.11.06";
 	compatible = "st,stm32mp257f-watermelon-wine-1b-mx", "st,stm32mp257f-dk", "st,stm32mp257";
 
 	memory@80000000 {
