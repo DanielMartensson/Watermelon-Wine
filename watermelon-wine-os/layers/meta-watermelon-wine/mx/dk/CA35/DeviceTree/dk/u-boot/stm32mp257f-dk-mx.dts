@@ -46,7 +46,7 @@
 
 	aliases{
 		serial0 = &usart6;
-		ethernet0 = &eth1;
+		ethernet0 = &ethernet1;
 	};
 
 	chosen{
@@ -559,7 +559,14 @@
 	/* USER CODE END dts */
 };
 
-&eth1 {
+/* CubeMX writes the eth1/eth2 labels; the kernel renamed them. linux-6.6 (scarthgap)
+   had "eth1: eth1@482c0000" and "eth2: eth2@482d0000" in stm32mp251.dtsi/stm32mp253.dtsi,
+   linux-6.18.37 (wrynose) has "ethernet1: ethernet@482c0000" and "ethernet2: ethernet@482d0000"
+   - upstream moved the STM32MP25 network controllers to the ethernet@ unit name, and the
+   boards alias ethernet0/ethernet1 onto them. dtc stops the .dtb build with "Label or path
+   eth1 not found", so the references below use the wrynose labels. CubeMX writes the old
+   labels again when the project is regenerated. */
+&ethernet1 {
 	pinctrl-names = "default", "sleep";
 	pinctrl-0 = <&eth1_mdio_pins_mx>, <&eth1_rgmii_pins_mx>;
 	pinctrl-1 = <&eth1_mdio_sleep_pins_mx>, <&eth1_rgmii_sleep_pins_mx>;
