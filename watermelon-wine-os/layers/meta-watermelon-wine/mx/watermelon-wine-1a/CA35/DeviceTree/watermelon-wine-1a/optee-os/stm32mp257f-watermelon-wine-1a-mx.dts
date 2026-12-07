@@ -20,6 +20,10 @@
 #include "stm32mp25xxak-pinctrl.dtsi"
 
 /* USER CODE BEGIN includes */
+/* CubeMX omits the GPIO and IRQ binding headers from the OP-TEE copy, but
+ * the wakeup-gpios and interrupt cells are written with their macros. */
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/mfd/st,stpmic2.h>
 #include <dt-bindings/regulator/st,stm32mp25-regulator.h>
 #include <dt-bindings/soc/stm32mp-provisioning.h>
