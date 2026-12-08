@@ -20,6 +20,15 @@
 #include "stm32mp25xxak-pinctrl.dtsi"
 
 /* USER CODE BEGIN includes */
+/* CubeMX leaves the GPIO and IRQ binding headers out of the OP-TEE copy of the
+ * board description, but the wakeup-gpios cells and the interrupts-extended cells
+ * are written with their macros, so dtc sees bare identifiers: 'wakeup-gpios = <&gpioa 0
+ * GPIO_ACTIVE_HIGH>' stops at column 27, which is where that macro begins. OP-TEE
+ * ships both headers under core/include, beside the binding includes it already
+ * finds here, so the two lines below are the whole fix. The kernel and u-boot copies
+ * of the same board carry them already; only the OP-TEE one was missing them. */
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/mfd/st,stpmic2.h>
 #include <dt-bindings/regulator/st,stm32mp25-regulator.h>
 #include <dt-bindings/soc/stm32mp-provisioning.h>
@@ -29,7 +38,7 @@
 /* USER CODE END includes */
 
 / {
-	model = "STMicroelectronics STM32MP257F-DK STM32CubeMX board - openstlinux-6.6-yocto-scarthgap-mpu-v26.02.18";
+	model = "STMicroelectronics STM32MP257F-DK STM32CubeMX board - openstlinux-6.18-yocto-wrynose-mpu-v26.11.06";
 	compatible = "st,stm32mp257f-watermelon-wine-1b-mx", "st,stm32mp257f-dk", "st,stm32mp257";
 
 	memory@80000000 {
@@ -517,9 +526,13 @@
 	status = "okay";
 
 	/* USER CODE BEGIN rcc */
-	/* TODO: Ta bort clocks och clock-names efter ST har fixat LSE buggen. Dessa är bara här för att utesluta <&clk-lse> */
-	clocks = <&clk_hse>, <&clk_hsi>, <&clk_lsi>, <&clk_msi>, <&clk_i2sin>; 
-    clock-names = "clk-hse", "clk-hsi", "clk-lsi", "clk-msi", "clk-i2sin"; 
+	/* The rcc clock cells are CubeMX's again. It writes the six oscillator
+	names the clock provider walks - clk-hse, clk-hsi, clk-lse, clk-lsi, clk-msi, clk-i2sin
+	- and marks its own clk_lse node 'status = disabled', which is how this board says it
+	has no Low Speed External interface. Naming the cells by hand, without clk-lse, was
+	scarthgap's way round a release that had no such wording; wrynose's clk_stm32_init_oscillators()
+	looks the six names up and panics at the missing one, which is the boot failure this
+	seat showed. */
 	st,c1msrd = <2>;
 
 	st,clk_opp{
@@ -619,12 +632,16 @@
 	};
 };
 
-/* TODO: &tamper ska vara aktiv och fungerande när ST har fixat LSE buggen */
+/* The tamper node stays off: stm32_tamp.c monitors interface 3 as 'LSE monitoring',
+ * and this board has no Low Speed External interface to watch. CubeMX leaves the node
+ * 'okay', as it does for a board that has one, so the disabled status is ours to keep. */
 &tamp {	
 	status = "disabled";
 };
 
-/* TODO: &rtc ska vara aktiv och fungerande när ST har fixat LSE buggen */
+/* The RTC stays off for the same reason: the rcc feeds it from the LSE oscillator -
+ * MUX_CFG(MUX_RTC, MUX_RTC_LSE) in ST's own rcc block - and that oscillator has no source
+ * here. */
 &rtc {
 	status = "disabled";
 };
