@@ -3,6 +3,15 @@ From: noname <noreply@example.com>
 Date: Sat, 9 May 2026 10:40:59 +0200
 Subject: [PATCH 2/4] Avoid LSE temporary
 
+Clock id 5 is the Low Speed External oscillator, and this seat has no Low
+Speed External interface mounted. Trusted Firmware-A's clock enabler panics
+when it cannot switch a clock on, so the shim turns that one clock into a
+warning and lets the loader continue. The devicetree states it properly now -
+clk_lse carries 'status = disabled' - which leaves this as a loud marker:
+should the WARN appear at boot, the devicetree wording is not reaching the
+loader, and that is worth seeing rather than dying in the loader over it.
+
+Upstream-Status: Inappropriate [local bring-up shim]
 ---
  drivers/st/clk/clk-stm32-core.c | 4 ++++
  1 file changed, 4 insertions(+)
