@@ -526,13 +526,14 @@
 	status = "okay";
 
 	/* USER CODE BEGIN rcc */
-	/* The rcc clock cells are CubeMX's again. It writes the six oscillator
-	names the clock provider walks - clk-hse, clk-hsi, clk-lse, clk-lsi, clk-msi, clk-i2sin
-	- and marks its own clk_lse node 'status = disabled', which is how this board says it
-	has no Low Speed External interface. Naming the cells by hand, without clk-lse, was
-	scarthgap's way round a release that had no such wording; wrynose's clk_stm32_init_oscillators()
-	looks the six names up and panics at the missing one, which is the boot failure this
-	seat showed. */
+	/* The clock cells, and the six oscillator names the clock provider walks,
+	 * are CubeMX's and OP-TEE's respectively: the first are in the -rcc.dtsi
+	 * included at the top of this file, the second in OP-TEE's own
+	 * core/arch/arm/dts/stm32mp251.dtsi, so nothing is named by hand here any
+	 * more.  The five-name 'clock-names' block scarthgap's copy had was a
+	 * workaround for a release that could not say 'no LSE' any other way, and
+	 * wrynose's clk_stm32_init_oscillators() panics on the name it misses; the
+	 * LSE cell itself is dealt with at the bottom of this file. */
 	st,c1msrd = <2>;
 
 	st,clk_opp{
@@ -652,5 +653,28 @@
 &rtc {
 	status = "disabled";
 };
+/* The LSE clock cell is put back, at a frequency of 0.  This PCB has no
+ * Low Speed External interface, so CubeMX writes '&clk_lse { status = disabled }'
+ * in the -rcc.dtsi it generates for this board, and OP-TEE is fine with that on
+ * the oscillator side: stm32_clk_parse_oscillator_fdt() leaves the LSE frequency
+ * at 0 for a cell that is disabled, and stm32_enable_oscillator_lse() and
+ * stm32_clk_oscillators_wait_lse_ready() both return on a frequency of 0, so
+ * that oscillator is never gated and its 'Timeout: to enable LSE' panic is
+ * never reached.  What it cannot read is the clock cell: OP-TEE's own
+ * core/arch/arm/dts/stm32mp251.dtsi lists all six oscillator cells in the rcc
+ * node's 'clocks', and core/drivers/clk/clk_dt.c probes every one of them,
+ * panicking at clk_dt.c:84 on a cell that is not okay, which is what this seat
+ * did: 'Probe parent clock node clk-lse on node rcc@44200000'.  Naming five of
+ * them is no way round it either, as clk_stm32_init_oscillators() looks the six
+ * names up and panics on a missing one.  So the cell stays, with the frequency
+ * OP-TEE's own base devicetree uses for a source that has none, clk-i2sin's 0.
+ * It is overridden here rather than inside CubeMX's own cell because dtc
+ * rejects a second 'status' in one node body, and CubeMX writes that cell again
+ * every time the project is generated. */
+&clk_lse {
+	status = "okay";
+	clock-frequency = <0>;
+};
+
 /* USER CODE END addons */
 
