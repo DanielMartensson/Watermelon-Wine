@@ -628,5 +628,35 @@
 &rtc {
 	status = "disabled";
 };
+/*
+ * ST's wrynose OP-TEE tree offers overdrive operating points this design
+ * cannot reach: the clock provider has exactly one frequency per clock (CPU
+ * 1200 MHz via pll1_cfg_1200MHz, GPU 800 MHz via pll3_cfg_800MHz, written above
+ * in the CubeMX st,clk_opp cell), while cpu0_opp_table (stm32mp251.dtsi) and
+ * gpu_opp_table (stm32mp255.dtsi) also list 1500 MHz @910 mV and 900 MHz @900
+ * mV, kept legal on this silicon because BSEC OTP bit 31 says 1.5 GHz capable.
+ * The driver then asks for the overdrive point and the clock provider says no:
+ *   set_opp:443 Failed to set OPP 1500000kHz
+ *   panic 'Failed to restore OPP' at core/drivers/stm32_cpu_opp.c:457 <set_opp>
+ *   I/TC: Halting CPU 0 / *I/TC: Forced system reset: Panic
+ * Saying "supported by no silicon revision" (opp-supported-hw 0x0) makes
+ * stm32_cpu_opp_is_supported() and the GPU twin skip them, which leaves the
+ * 1200 MHz / 800 MHz defaults the design does declare.  scarthgap's OP-TEE
+ * (4.0.0-stm32mp-r3) has no OPP driver at all, which is why the very same
+ * cell booted there; CFG_STM32_CPU_OPP=n / CFG_STM32_GPU_OPP=n in the recipe
+ * is that same choice instead of board data.
+ */
+
+&cpu0_opp_table {
+	opp-1500000000 {
+		opp-supported-hw = <0x0>;
+	};
+};
+
+&gpu_opp_table {
+	opp-900000000 {
+		opp-supported-hw = <0x0>;
+	};
+};
 /* USER CODE END addons */
 
