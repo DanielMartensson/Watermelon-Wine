@@ -94,6 +94,14 @@
 	bootph-all;
 };
 
+/* The ethernet PHY resets itself by shorting its own pad, gpioC 10, so u-boot
+ * needs that bank bound before relocation as well: it is the bank that the
+ * reset-gpios of phy1_eth1 points into. ST tags the same gpio banks in its own
+ * devicetree (stm32mp257f-dk.dts). */
+&gpioc {
+	bootph-all;
+};
+
 &syscfg {
 	bootph-all;
 };
