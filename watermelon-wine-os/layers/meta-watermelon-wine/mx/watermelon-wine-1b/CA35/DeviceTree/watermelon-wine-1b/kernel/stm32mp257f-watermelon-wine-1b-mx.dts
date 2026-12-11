@@ -547,6 +547,7 @@
 	max-speed = <1000>;
 	phy-handle = <&phy1_eth1>;
 	phy-supply = <&scmi_v3v3>;	/* STPMIC2 buck7 feeds the DWMAC clock */
+	st,ext-phyclk;			/* 25 MHz eth-ck out of FLEXGEN54 wakes the MAC */
 
 	mdio {
 		#address-cells = <1>;
