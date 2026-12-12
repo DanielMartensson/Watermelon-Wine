@@ -586,12 +586,13 @@
 	phy-mode = "rgmii-id";
 	max-speed = <1000>;
 	phy-handle = <&phy1_eth1>;
-		/* v3v3 (buck7) feeds the USB hub and the ADV7535 just as much as the PHY:
-		   handing it to the DWMAC let phy_power_off() dark the whole line, which
-		   is what made the HDMI panel flap and the EDID block read zeroes. ST
-		   wires the ETH1 PHY with st,ext-phyclk alone (stm32mp257f-ev1.dts), so
-		   the clock does the waking and the PHY needs no supply of its own. */
-	st,ext-phyclk;			/* 25 MHz eth-ck out of FLEXGEN54 wakes the MAC */
+	/* v3v3 (buck7) feeds the USB hub and the ADV7535 just as much as the PHY:
+	   handing it to the DWMAC let phy_power_off() dark the whole line, which
+	   is what made the HDMI panel flap and the EDID block read zeroes. The PHY
+	   has its own crystal and drives ETH_CLK125 back to the MAC, so the glue
+	   must not select the 25 MHz eth-ck as the RGMII clock: that is what
+	   st,ext-phyclk did through SYSCFG ETHCR.ETH_CLK_SEL, and without the
+	   property the MAC takes its TX clock from the PHY, as scarthgap did. */
 
 	mdio {
 		#address-cells = <1>;
