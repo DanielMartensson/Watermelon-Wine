@@ -1,0 +1,10 @@
+# The seat has no MAC in OTP (u-boot reports "No valid MAC address found"), so
+# the kernel invents a new random address on every boot. Pin one address to
+# the stm32-dwmac instance instead: DHCP then sees the same client across
+# flashes, and 10-seat-address.conf gives a fixed address as the fallback.
+[Match]
+Path=platform-482c0000.ethernet
+
+[Link]
+MACAddress=02:57:57:31:61:0a
+Name=end0
