@@ -116,7 +116,7 @@
 
 	/* USER CODE BEGIN bsec */
 
-	board_id:board_id@3d8{
+	board_id:board-id@3d8{
 		reg = <0x3d8 0x4>;
 	};
 	/* USER CODE END bsec */
