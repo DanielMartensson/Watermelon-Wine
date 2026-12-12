@@ -25,4 +25,10 @@ do_install:append() {
     # the mount point has to exist in the rootfs or the fstab line has nothing
     # to mount onto
     install -d ${D}/gamedata
+
+    # The vendor's st-hostname.service appends end0's MAC to the hostname. The
+    # seat is reached by a fixed name instead (seat-access masks that service),
+    # and this is also what avahi publishes as watermelon-wine.local.
+    printf 'watermelon-wine\n' > ${D}${sysconfdir}/hostname
+    printf '127.0.1.1\twatermelon-wine\n' >> ${D}${sysconfdir}/hosts
 }

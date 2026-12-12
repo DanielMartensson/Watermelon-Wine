@@ -1,0 +1,45 @@
+#!/bin/sh
+# One line in the boot log about the seat's own Ethernet, so a flash can be
+# checked from the boot log alone: the address the DHCP lease gave it, the gateway, the link state and that
+the ssh listener is up.  StandardOutput=journal+console in the
+# unit puts the line on the boot console as well as in the journal.
+
+i=end0
+
+if [ ! -e "/sys/class/net/$i" ]; then
+	echo "SEAT-NET: no end0, the stm32-dwmac instance never came up"
+	exit 0
+fi
+
+mac=$(cat "/sys/class/net/$i/address" 2>/dev/null)
+carrier=$(cat "/sys/class/net/$i/carrier" 2>/dev/null)
+if [ "$carrier" = "0" ]; then
+	echo "SEAT-NET: end0 mac=${mac:-?} carrier=0 (RJ45 unplugged) addr=none ssh=no-listener"
+	exit 0
+fi
+
+# networkd applies DHCP/static only once the link has carrier; wait up to 20 s
+# for an IPv4 address before giving up.
+n=0
+a=
+while [ "$n" -lt 10 ]; do
+	a=$(ip -o -4 addr show dev "$i" 2>/dev/null |
+		awk '$3 == "inet" { sub(/\/.*/, "", $4); print $4; exit }')
+	[ -n "$a" ] && break
+	sleep 2
+	n=$((n + 1))
+done
+
+gw=$(ip -o -4 route show default dev "$i" 2>/dev/null | awk '{print $3; exit}')
+
+# dropbear.socket answers on port 22; /proc/net/tcp keeps that as hex 0016.
+p=$(awk 'NR > 1 { split($2, a, ":"); if (a[2] == "0016") { print "open"; exit } }' \
+	/proc/net/tcp /proc/net/tcp6 2>/dev/null)
+
+echo "SEAT-NET: end0 mac=${mac:-?} carrier=${carrier:-?} addr=${a:-none} gateway=${gw:-none} ssh=${p:-no-listener}"
+
+if [ -z "$a" ]; then
+	echo "SEAT-NET: end0 has no IPv4 address: DHCP did not lease one."
+fi
+
+exit 0

@@ -38,3 +38,14 @@ PACKAGE_EXCLUDE:append = " netdata modem-manager-modemsinifo "
 CORE_IMAGE_EXTRA_INSTALL:append = " \
     libsdl2-mixer \
 "
+
+# The seat's test scripts log in as root with the empty password the
+# OpenSTLinux dev image allows.  meta-st's own local.conf template carries
+# empty-root-password; this build's local.conf lost it, so the root account was
+# left locked (root:* in /etc/shadow) and dropbear -B had nothing to accept.
+EXTRA_IMAGE_FEATURES:append = " empty-root-password"
+
+# Root authorized key, a MAC that does not change per boot, a fixed fallback
+# address and the fixed hostname: after a flash the seat is reachable without
+# console work.
+CORE_IMAGE_EXTRA_INSTALL:append = " seat-access"

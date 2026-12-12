@@ -1,0 +1,14 @@
+[Unit]
+Description=Seat network report
+Documentation=file:///etc/systemd/network/10-seat-mac.link
+After=systemd-networkd.service
+Wants=systemd-networkd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+StandardOutput=journal+console
+ExecStart=/usr/libexec/seat-net-report
+
+[Install]
+WantedBy=multi-user.target
