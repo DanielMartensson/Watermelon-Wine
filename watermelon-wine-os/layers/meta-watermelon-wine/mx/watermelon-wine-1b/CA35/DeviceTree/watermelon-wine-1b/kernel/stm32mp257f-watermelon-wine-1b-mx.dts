@@ -543,6 +543,27 @@
 	status = "okay";
 
 	/* USER CODE BEGIN ethernet1 */
+	phy-mode = "rgmii-id";
+	max-speed = <1000>;
+	phy-handle = <&phy1_eth1>;
+		/* v3v3 (buck7) feeds the USB hub and the ADV7535 just as much as the PHY:
+		   handing it to the DWMAC let phy_power_off() dark the whole line, which
+		   is what made the HDMI panel flap and the EDID block read zeroes. ST
+		   wires the ETH1 PHY with st,ext-phyclk alone (stm32mp257f-ev1.dts), so
+		   the clock does the waking and the PHY needs no supply of its own. */
+	st,ext-phyclk;			/* 25 MHz eth-ck out of FLEXGEN54 wakes the MAC */
+
+	mdio {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		compatible = "snps,dwmac-mdio";
+
+		phy1_eth1: ethernet-phy@1 {
+			compatible = "ethernet-phy-id001c.c916";
+			/* No Reset pins */
+			reg = <1>;
+		};
+	};
 	/* USER CODE END ethernet1 */
 };
 

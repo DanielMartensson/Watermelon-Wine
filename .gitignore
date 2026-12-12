@@ -6,3 +6,5 @@ watermelon-wine-os/.repo/
 watermelon-wine-os/build-*/
 watermelon-wine-os/cache/
 watermelon-wine-os/*.log
+
+watermelon-wine-os/$BUILDDIR/
