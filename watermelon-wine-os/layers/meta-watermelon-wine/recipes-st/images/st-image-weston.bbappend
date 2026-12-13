@@ -69,6 +69,7 @@ CORE_IMAGE_EXTRA_INSTALL:append = " \
     glibc-gconv-utf-16 \
     glibc-gconv-utf-32 \
     glibc-gconv-ibm437 \
+    glibc-gconv-cp1252 \
 "
 
 # Kodi must hand its films and its live streams to kodi-gst-player, which decodes
