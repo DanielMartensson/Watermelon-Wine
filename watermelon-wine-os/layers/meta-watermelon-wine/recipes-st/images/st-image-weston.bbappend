@@ -59,3 +59,14 @@ CORE_IMAGE_EXTRA_INSTALL:append = " \
     adwaita-icon-theme-cursors \
 "
 
+# Kodi converts its text through iconv: WCHAR_T -> UTF-32LE for the GUI, UTF-16
+# for subtitles and CP437 -> UTF-8 for archive names. OE splits those modules out
+# of glibc, and the image carried only ISO8859-1, so every label went through
+#   GetConverter: iconv_open() for "WCHAR_T" -> "UTF-32LE" failed, errno = 22
+# and the panel drew the skin with no text in it. CP437 is an alias of IBM437 in
+# glibc's own gconv-modules table.
+CORE_IMAGE_EXTRA_INSTALL:append = " \
+    glibc-gconv-utf-16 \
+    glibc-gconv-utf-32 \
+    glibc-gconv-ibm437 \
+"
