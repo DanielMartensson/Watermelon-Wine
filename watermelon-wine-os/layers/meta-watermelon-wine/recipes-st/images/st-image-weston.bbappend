@@ -70,3 +70,49 @@ CORE_IMAGE_EXTRA_INSTALL:append = " \
     glibc-gconv-utf-32 \
     glibc-gconv-ibm437 \
 "
+
+# Kodi must hand its films and its live streams to kodi-gst-player, which decodes
+# H.264 on the VPU: measured on the seat at 24.5% of a core against 77% in
+# Kodi's own FFmpeg player on the same 1080p60 film. The rule lives in the seat
+# user's userdata, so Kodi's stock system file stays untouched and a user can
+# still override it. It is written here rather than shipped by a package because
+# a package cannot own a path under /home/weston: do_package cannot resolve uid
+# 1000 on the target ("owned by uid 1000 ... doesn't match any user/group on
+# target"). The text is a heredoc because neither ${THISDIR} nor ${LAYERDIR} is
+# set when an image task function runs - both expand to nothing there.
+rootfs_kodi_gst_rule() {
+    install -d ${IMAGE_ROOTFS}/home/weston/.kodi/userdata
+    cat > ${IMAGE_ROOTFS}/home/weston/.kodi/userdata/playercorefactory.xml <<'KODIRULE'
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The seat's Kodi hands its films and its live streams to kodi-gst-player,
+     which decodes H.264 on the VPU and draws the picture in its own framed
+     window inside the compositor. The picture and sound never pass through
+     Kodi's FFmpeg then, which is the difference measured on the seat: 24.5% of
+     a core in this player against 77% in Kodi's own player.
+
+     Local films are matched by extension. A live stream (the IPTV playlist's
+     HLS address, or any remote mp4) is matched by internetstream. A plugin://
+     item - the YouTube add-on's own pages - and a pvr:// item stay with Kodi's
+     player, because kodi-gst-player is handed an address, not a plugin tree. -->
+<playercorefactory>
+  <players>
+    <player name="KodiGstPlayer" type="ExternalPlayer" audio="false" video="true">
+      <filename>/usr/bin/kodi-gst-player</filename>
+      <args>"{1}"</args>
+      <hidexbmc>true</hidexbmc>
+      <hideconsole>true</hideconsole>
+      <warpcursor>none</warpcursor>
+    </player>
+  </players>
+  <rules action="prepend">
+    <rule name="films on the disk" video="true"
+          filetypes="mp4|mkv|avi|mov|m4v|webm|ts|m2ts|mpg|mpeg|wmv|flv|ogv|3gp|vob"
+          player="KodiGstPlayer" />
+    <rule name="live streams" video="true" internetstream="true"
+          player="KodiGstPlayer" />
+  </rules>
+</playercorefactory>
+KODIRULE
+    chown -R 1000:1000 ${IMAGE_ROOTFS}/home/weston/.kodi
+}
+ROOTFS_POSTPROCESS_COMMAND += "rootfs_kodi_gst_rule; "
