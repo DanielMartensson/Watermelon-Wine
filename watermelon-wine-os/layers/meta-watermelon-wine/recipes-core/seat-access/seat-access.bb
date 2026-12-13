@@ -13,6 +13,7 @@ SYSTEMD_SERVICE:${PN} = "seat-net-report.service"
 SRC_URI = " \
     file://authorized_keys \
     file://10-seat-mac.link \
+    file://no-mac-suffix.conf \
     file://seat-net-report \
     file://seat-net-report.service \
 "
@@ -25,6 +26,12 @@ do_install() {
 	install -d -m 0700 ${D}/root/.ssh
 	install -m 0600 ${S}/authorized_keys ${D}/root/.ssh/authorized_keys
 
+	# networkd reads its own directory, which nothing in this recipe has
+	# created yet in the image root: the link file below is the first thing
+	# that goes there, so the directory is made for it explicitly. Without
+	# this the task dies with "install: cannot create regular file
+	# .../image/etc/systemd/network/10-seat-mac.link: No such file or directory".
+	install -d -m 0755 ${D}${sysconfdir}/systemd/network
 	install -m 0644 ${S}/10-seat-mac.link ${D}${sysconfdir}/systemd/network/10-seat-mac.link
 
 	# st-hostname.service builds the name from end0's MAC. The seat has a fixed
@@ -47,6 +54,7 @@ do_install() {
 FILES:${PN} = " \
     /root/.ssh/authorized_keys \
     ${sysconfdir}/systemd/network/10-seat-mac.link \
+    ${sysconfdir}/systemd/system/st-hostname.service.d/no-mac-suffix.conf \
     /usr/libexec/seat-net-report \
     ${systemd_unitdir}/system/seat-net-report.service \
 "
