@@ -589,10 +589,13 @@
 	/* v3v3 (buck7) feeds the USB hub and the ADV7535 just as much as the PHY:
 	   handing it to the DWMAC let phy_power_off() dark the whole line, which
 	   is what made the HDMI panel flap and the EDID block read zeroes. The PHY
-	   has its own crystal and drives ETH_CLK125 back to the MAC, so the glue
-	   must not select the 25 MHz eth-ck as the RGMII clock: that is what
-	   st,ext-phyclk did through SYSCFG ETHCR.ETH_CLK_SEL, and without the
-	   property the MAC takes its TX clock from the PHY, as scarthgap did. */
+	   has no crystal, so st,ext-phyclk keeps the 25 MHz eth-ck reference running
+	   and the PHY feeds ETH_CLK125 back to the MAC. The MAC must take that
+	   ETH_CLK125, not the RCC 125MHz: st,eth-clk125-sel keeps ETH_CLK_SEL clear
+	   while the carrier stays enabled. Without it RGMII TX leaves with the wrong
+	   phase; without st,ext-phyclk the PHY never locks and DMA setup fails. */
+	st,ext-phyclk;
+	st,eth-clk125-sel;
 
 	mdio {
 		#address-cells = <1>;
