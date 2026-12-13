@@ -1,0 +1,63 @@
+From: Watermelon Wine <build@watermelon-wine.local>
+Subject: [PATCH] net: stmmac: dwmac-stm32: keep ETH_CLK125 with eth-ck enabled
+
+The glue ties two separate board choices together: st,ext-phyclk both
+enables the eth-ck reference clock (needed by a PHY without a crystal)
+and sets SYSCFG ETHCR.ETH_CLK_SEL, which makes the MAC take its RGMII
+clock from the RCC 125MHz instead of the PHY's ETH_CLK125.  On the
+Watermelon Wine board the PHY needs eth-ck to lock, but the MAC must use
+ETH_CLK125: with ETH_CLK_SEL set the link comes up and TX is dead.
+
+Add st,eth-clk125-sel for that combination: the clock stays enabled, the
+selector stays clear.
+
+Upstream-Status: Inappropriate [board-specific glue]
+
+--- a/drivers/net/ethernet/stmicro/stmmac/dwmac-stm32.c
++++ b/drivers/net/ethernet/stmicro/stmmac/dwmac-stm32.c
+@@ -100,6 +100,7 @@
+ 	int ext_phyclk;
+ 	int enable_eth_ck;
+ 	int eth_clk_sel_reg;
++	int eth_clk125_sel;
+ 	int eth_ref_clk_sel_reg;
+ 	int irq_pwr_wakeup;
+ 	u32 mode_reg;		 /* MAC glue-logic mode register */
+@@ -317,7 +318,12 @@
+ 		val = SYSCFG_ETHCR_ETH_SEL_RGMII;
+ 		fallthrough;
+ 	case PHY_INTERFACE_MODE_GMII:
+-		if (dwmac->enable_eth_ck) {
++		/*
++		 * st,ext-phyclk keeps eth-ck running for a crystal-less PHY, but a
++		 * PHY that feeds ETH_CLK125 back must keep that clock on the MAC:
++		 * the RCC 125MHz clock is not phase-aligned with RGMII TX.
++		 */
++		if (dwmac->enable_eth_ck && !dwmac->eth_clk125_sel) {
+ 			/* Internal clock ETH_CLK of 125MHz from RCC is used */
+ 			val |= SYSCFG_ETHCR_ETH_CLK_SEL;
+ 		}
+@@ -465,6 +471,7 @@
+ 
+ 	/* Gigabit Ethernet 125MHz clock selection. */
+ 	dwmac->eth_clk_sel_reg = of_property_read_bool(np, "st,eth-clk-sel");
++	dwmac->eth_clk125_sel = of_property_read_bool(np, "st,eth-clk125-sel");
+ 
+ 	/* Ethernet 50MHz RMII clock selection */
+ 	dwmac->eth_ref_clk_sel_reg =
+--- a/Documentation/devicetree/bindings/net/stm32-dwmac.yaml
++++ b/Documentation/devicetree/bindings/net/stm32-dwmac.yaml
+@@ -114,6 +114,13 @@
+       set this property in RGMII PHY when you want to select RCC clock instead of ETH_CLK125.
+     type: boolean
+ 
++  st,eth-clk125-sel:
++    description:
++      set this property in RGMII mode when the PHY feeds ETH_CLK125 back to the
++      MAC. st,ext-phyclk still enables the eth-ck reference the PHY needs, but
++      the MAC keeps the PHY's ETH_CLK125 instead of the RCC 125MHz clock.
++    type: boolean
++
+   st,eth-ref-clk-sel:
+     description:
+       set this property in RMII mode when you have PHY without crystal 50MHz and want to
