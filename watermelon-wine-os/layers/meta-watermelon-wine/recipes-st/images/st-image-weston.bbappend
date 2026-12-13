@@ -49,3 +49,13 @@ EXTRA_IMAGE_FEATURES:append = " empty-root-password"
 # address and the fixed hostname: after a flash the seat is reachable without
 # console work.
 CORE_IMAGE_EXTRA_INSTALL:append = " seat-access"
+
+# Weston draws the pointer from an Xcursor theme, and the image installed only
+# adwaita-icon-theme-symbolic: /usr/share/icons/Adwaita had no cursors/ directory
+# at all, so the seat showed no mouse arrow even after the USB pointer worked.
+# OE splits the cursor images into their own package; weston-init.bbappend adds
+# the /usr/share/icons/default name that libwayland-cursor falls back to.
+CORE_IMAGE_EXTRA_INSTALL:append = " \
+    adwaita-icon-theme-cursors \
+"
+

@@ -30,4 +30,15 @@ do_install:append() {
     sed -i -e '/^\[input-method\]/,/^\[/s,^#path=/usr/libexec/weston-keyboard$,path=,' "$INI"
     # oe-core's weston.ini comments the whole section out: give it one whose path is empty
     grep -q '^\[input-method\]' "$INI" || printf '\n[input-method]\npath=\n' >> "$INI"
+
+    # The pointer needs a theme the compositor can open. libwayland-cursor falls
+    # back to the name "default" when XCURSOR_THEME is unset and then looks for
+    # /usr/share/icons/default/cursors; this image carries the images in Adwaita
+    # (the -cursors package), so give that name a directory to resolve to.
+    install -d "${D}${datadir}/icons"
+    ln -sfn Adwaita "${D}${datadir}/icons/default"
 }
+
+# The default-theme symlink is this package's file: without this line do_package
+# fails with "installed but not shipped in any package".
+FILES:${PN} += "${datadir}/icons/default"
