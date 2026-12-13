@@ -957,7 +957,7 @@
 		#size-cells = <0>;
 
 		hub@1{
-			compatible = "usb424,2514";
+			compatible = "usb424,2422";
 			reg = <1>;
 			vdd-supply = <&scmi_v3v3>;
 		};
