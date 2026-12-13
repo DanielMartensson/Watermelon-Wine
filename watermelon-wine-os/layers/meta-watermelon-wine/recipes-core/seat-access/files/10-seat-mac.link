@@ -1,7 +1,10 @@
 # The seat has no MAC in OTP (u-boot reports "No valid MAC address found"), so
 # the kernel invents a new random address on every boot. Pin one address to
 # the stm32-dwmac instance instead: DHCP then sees the same client across
-# flashes, and 10-seat-address.conf gives a fixed address as the fallback.
+# flashes. Nothing here assigns an address: the seat takes its address from DHCP
+# (the drop-in that used to name a fixed one left the layer with that decision), and
+# what this link buys is that the SAME client identity is presented across boots,
+# which is what makes the lease come back to the same place instead of walking.
 [Match]
 Path=platform-482c0000.ethernet
 
