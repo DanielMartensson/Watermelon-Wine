@@ -72,6 +72,33 @@ CORE_IMAGE_EXTRA_INSTALL:append = " \
     glibc-gconv-cp1252 \
 "
 
+# The fteqw launcher this layer writes has a default tree, and that tree is
+# LibreQuake: README.md of recipes-games/fteqw line 13, "/usr/bin/fteqw  the
+# launcher this recipe writes; default = the LibreQuake tree", and the same file
+# at line 89 spells the row out (-basedir /usr/share/librequake -game id1
+# -quake). That payload is the only game data the layer fetches at all, because
+# it is LibreQuake's own free content (its recipe's own LICENSE = "BSD-3-Clause
+# & GPL-2.0-only", two checksums, docs/COPYING and docs/misc-docs/COPYING),
+# so it belongs in the image rather than in a hand install.
+#
+# Hand-installing it on the seat does not work here, measured: the board has
+# no ar at all (sh: ar: not found), and dpkg's own extractor stops on this
+# package's data member -
+#
+#   dpkg-deb (subprocess): decompressing archive '...librequake.deb' member
+#   'data.tar': lzma error: compressed data is corrupt
+#   cannot copy extracted data for './usr/share/librequake/id1/maps/lqdm8.bsp':
+#   unexpected end of file or stream
+#
+# while the identical bytes (sha256 85331d33b9523a8c1c310f0bf37735867b2af3354582b2bde368164ae4fe4459
+# on both sides) unpack with tar on the build host, so it is the seat's
+# dpkg-deb/xz path that cannot take this member, not the package. Shipping it
+# in the image removes the hand install, and the apt/dpkg path is not asked to
+# do it either: the deb is installed at do_rootfs by the image itself.
+CORE_IMAGE_EXTRA_INSTALL:append = " \
+    librequake \
+"
+
 # Kodi must hand its films and its live streams to kodi-gst-player, which decodes
 # H.264 on the VPU: measured on the seat at 24.5% of a core against 77% in
 # Kodi's own FFmpeg player on the same 1080p60 film. The rule lives in the seat
