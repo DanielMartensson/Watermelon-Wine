@@ -144,3 +144,55 @@ KODIRULE
     chown -R 1000:1000 ${IMAGE_ROOTFS}/home/weston/.kodi
 }
 ROOTFS_POSTPROCESS_COMMAND += "rootfs_kodi_gst_rule; "
+
+
+# A flash must not shrink the card the games live on. Measured on the seat right
+# after flashing this round's previous raw: /gamedata mounted, `df -h /gamedata`
+# said "14M 46K 13M", `ls /gamedata` said only lost+found, and every byte of the
+# partition past 16 MiB was zero, so the flash had replaced the card's game data.
+# Two upstream facts add up to that:
+#   - the filesystem the flashlayout ships for a partition is sized from its own
+#     content, and this partition has none: image_types-stsplitpartitions.bbclass
+#     455-465, the branch for a partition that is not boot or vendor, sets
+#     partition_size=$CALCULATED_SIZE, the du of the split partition directory, and
+#     only clamps that up to 16384 KiB, whatever the size in the machine conf says.
+#     Measured on the payload: .../st-image-weston-...-extensible.splitted-gamedata
+#     .ext4 was 16,777,216 bytes with dumpe2fs Block count 16384, Inode count 4096
+#     and Block size 1024.
+#   - the flasher writes that payload into the partition with dd at the partition
+#     offset, and nothing resizes it: grep finds no resize2fs in create_sdcard_from_
+#     flashlayout.sh, so the 5.7 GiB partition sgdisk clamps to the raw's end kept
+#     14 MiB of usable filesystem.
+# GAMEDATA_FS_KIB is what the partition can hold inside the raw: DEFAULT_RAW_SIZE
+# is 10737 MiB (create_sdcard_from_flashlayout.sh:36) and the generated TSV starts
+# gamedata at 0x1332FC400 = 5,153,215,744 bytes, leaving 6,105,344,768 bytes; 1 MiB
+# is held back for the GPT the flasher writes at the end of the raw, so 5,960,704 KiB
+# fits. -m 0 because the 5% superuser reserve would otherwise cost 284 MiB on a card
+# holding no root files, and mke2fs's own density then gives ~363k inodes instead of
+# 4096, which is what a tree of thousands of game files needs. Growing the card's
+# filesystem after a flash, measured on this seat: resize2fs /dev/mmcblk0p11 took it
+# to 5961724 (1k) blocks, 1490944 inodes, 5.4G for 46K used.
+# What no flash can do is keep the card's content: the payload is part of the flash,
+# so /gamedata is re-installed after every flash. The build host keeps the copy at
+# ~/scratch/gamedata-backup, and the layer README carries the backup and restore
+# one-liner, host to local to seat, because the build host cannot ssh to the seat.
+#
+# The hook is IMAGE_CMD:stsplitpartitions:append and not do_image_stsplitpartitions:
+# append: openembedded-core's meta/classes-recipe/image.bbclass:500-522 builds do_image
+# _<type> after the recipe, and so after this bbappend, by inlining IMAGE_CMD:<type> -
+# measured here, an append on the task name parses but is not in the `bitbake -e
+# st-image-weston` body of that task, while the IMAGE_CMD flag is. IMAGE_CMD:ext4:
+# append has the same shape in openembedded-core's own recipes-core/images/
+# build-appliance-image_15.0.0.bb:45.
+GAMEDATA_FS_KIB ?= "5960704"
+IMAGE_CMD:stsplitpartitions:append() {
+    local gfs
+    # "-type f" and the dash before the version keep the payload's own symlink out
+    # of the loop: writing through it would replace it by a second 5.7 GiB file.
+    for gfs in $(find "${IMGDEPLOYDIR}" -maxdepth 1 -type f -name "*splitted-gamedata-*.ext4"); do
+        bbnote "gamedata: the empty partition payload is rebuilt at ${GAMEDATA_FS_KIB} KiB"
+        rm -f "${gfs}"
+        dd if=/dev/zero of="${gfs}" bs=1024 count=0 seek="${GAMEDATA_FS_KIB}" 2>/dev/null
+        mkfs.ext4 -q -F -m 0 -L gamedata "${gfs}" 2>/dev/null
+    done
+}
