@@ -1,0 +1,393 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Watermelon Wine <watermelon-wine@localhost>
+Date: Wed, 16 Dec 2026 22:35:00 +0100
+Subject: [PATCH] desktop-shell: slide the panel away unless it is hovered
+
+The stock desktop-shell panel is always pinned to its edge. Add an
+opt-in "panel-autohide" switch under [shell] in weston.ini: with it on,
+the panel slides off-screen once the pointer leaves the panel strip and
+slides back in when the pointer enters that strip at the edge of the
+output. It remains visible when no pointer is present.
+
+The slide uses the compositor's standard weston_move_run animation, so
+it works at any output rotation and does not change the panel client.
+
+Upstream-Status: Inappropriate [configuration]
+
+Signed-off-by: Watermelon Wine <watermelon-wine@localhost>
+---
+diff --git a/desktop-shell/shell.h b/desktop-shell/shell.h
+--- a/desktop-shell/shell.h
++++ b/desktop-shell/shell.h
+@@ -180,13 +180,17 @@
+ 	} center;
+ };
+ 
++struct desktop_shell;
++
+ struct shell_seat {
++	struct desktop_shell *shell;
+ 	struct weston_seat *seat;
+ 	struct wl_listener seat_destroy_listener;
+ 	struct weston_surface *focused_surface;
+ 
+ 	struct wl_listener caps_changed_listener;
+ 	struct wl_listener pointer_focus_listener;
++	struct wl_listener pointer_motion_listener;
+ 	struct wl_listener keyboard_focus_listener;
+ 	struct wl_listener tablet_tool_added_listener;
+ 
+@@ -236,6 +240,11 @@
+ 	struct weston_view *panel_view;
+ 	struct wl_listener panel_surface_listener;
+ 	struct weston_coord_global panel_offset;
++	struct weston_view_animation *panel_animation;
++	bool panel_hidden;
++	bool panel_want_hidden;
++	bool panel_animation_target_hidden;
++	bool panel_shutting_down;
+ 
+ 	struct weston_surface *background_surface;
+ 	struct weston_view *background_view;
+@@ -279,6 +288,7 @@
+ 	bool locked;
+ 	bool showing_input_panels;
+ 	bool prepare_event_sent;
++	bool panel_autohide;
+ 
+ 	struct text_backend *text_backend;
+ 
+diff --git a/desktop-shell/shell.c b/desktop-shell/shell.c
+--- a/desktop-shell/shell.c
++++ b/desktop-shell/shell.c
+@@ -337,6 +337,10 @@
+ 		return ANIMATION_NONE;
+ }
+ 
++static void
++shell_update_panel_autohide(struct desktop_shell *shell,
++			    struct weston_pointer *pointer);
++
+ static bool
+ shell_configuration(struct desktop_shell *shell)
+ {
+@@ -345,6 +349,7 @@
+ 	char *s, *client;
+ 	bool allow_zap;
+ 	bool disallow_output_changed_move;
++	bool panel_autohide;
+ 
+ 	config = wet_get_config(shell->compositor);
+ 	section = weston_config_get_section(config, "shell", NULL, NULL);
+@@ -362,6 +367,11 @@
+ 					   &disallow_output_changed_move, false);
+ 	shell->disallow_output_changed_move = disallow_output_changed_move;
+ 
++	weston_config_section_get_bool(section,
++				       "panel-autohide",
++				       &panel_autohide, false);
++	shell->panel_autohide = panel_autohide;
++
+ 	shell->binding_modifier = weston_config_get_binding_modifier(config, MODIFIER_SUPER);
+ 
+ 	weston_config_section_get_string(section, "animation", &s, "none");
+@@ -1382,6 +1392,17 @@
+ }
+ 
+ static void
++handle_pointer_motion(struct wl_listener *listener, void *data)
++{
++	struct shell_seat *shseat =
++		container_of(listener, struct shell_seat,
++			     pointer_motion_listener);
++	struct weston_pointer *pointer = data;
++
++	shell_update_panel_autohide(shseat->shell, pointer);
++}
++
++static void
+ has_keyboard_focused_child_callback(struct weston_desktop_surface *surface,
+ 				    void *user_data);
+ 
+@@ -1752,6 +1773,7 @@
+ 	wl_list_remove(&shseat->keyboard_focus_listener.link);
+ 	wl_list_remove(&shseat->caps_changed_listener.link);
+ 	wl_list_remove(&shseat->pointer_focus_listener.link);
++	wl_list_remove(&shseat->pointer_motion_listener.link);
+ 	wl_list_remove(&shseat->seat_destroy_listener.link);
+ 	wl_list_remove(&shseat->tablet_tool_added_listener.link);
+ 
+@@ -1817,6 +1839,15 @@
+ 		wl_list_remove(&seat->pointer_focus_listener.link);
+ 		wl_list_init(&seat->pointer_focus_listener.link);
+ 	}
++
++	if (pointer &&
++	    wl_list_empty(&seat->pointer_motion_listener.link)) {
++		wl_signal_add(&pointer->motion_signal,
++			      &seat->pointer_motion_listener);
++	} else if (!pointer) {
++		wl_list_remove(&seat->pointer_motion_listener.link);
++		wl_list_init(&seat->pointer_motion_listener.link);
++	}
+ }
+ 
+ static struct shell_seat *
+@@ -1831,6 +1862,7 @@
+ 		return NULL;
+ 	}
+ 
++	shseat->shell = shell;
+ 	shseat->seat = seat;
+ 
+ 	shseat->seat_destroy_listener.notify = destroy_shell_seat;
+@@ -1842,6 +1874,9 @@
+ 	shseat->pointer_focus_listener.notify = handle_pointer_focus;
+ 	wl_list_init(&shseat->pointer_focus_listener.link);
+ 
++	shseat->pointer_motion_listener.notify = handle_pointer_motion;
++	wl_list_init(&shseat->pointer_motion_listener.link);
++
+ 	shseat->tablet_tool_added_listener.notify = handle_tablet_tool_added;
+ 	wl_list_init(&shseat->tablet_tool_added_listener.link);
+ 
+@@ -2725,43 +2760,190 @@
+ 			(surface->output ? surface->output->name : "NULL"));
+ }
+ 
++static struct weston_coord
++panel_calculate_offset(struct shell_output *sh_output, bool hidden)
++{
++	struct desktop_shell *shell = sh_output->shell;
++	struct weston_output *output = sh_output->output;
++	struct weston_surface *surface = sh_output->panel_surface;
++
++	switch (shell->panel_position) {
++	case WESTON_DESKTOP_SHELL_PANEL_POSITION_TOP:
++		return weston_coord(0, hidden ? -surface->height : 0);
++	case WESTON_DESKTOP_SHELL_PANEL_POSITION_BOTTOM:
++		return weston_coord(0, hidden ? output->height :
++				    output->height - surface->height);
++	case WESTON_DESKTOP_SHELL_PANEL_POSITION_LEFT:
++		return weston_coord(hidden ? -surface->width : 0, 0);
++	case WESTON_DESKTOP_SHELL_PANEL_POSITION_RIGHT:
++		return weston_coord(hidden ? output->width :
++				    output->width - surface->width, 0);
++	default:
++		unreachable("unknown panel position");
++	}
++
++	return weston_coord(0, 0);
++}
++
+ static void
+-panel_committed(struct weston_surface *es,
+-		struct weston_coord_surface new_origin)
++panel_update_base_position(struct shell_output *sh_output)
+ {
+-	struct shell_output *sh_output = es->committed_private;
+-	struct weston_output *output;
+ 	struct weston_coord_global pos;
+-	struct desktop_shell *shell;
+ 
+-	/* The output was destroyed before the panel was committed */
+-	if (!sh_output)
++	if (!sh_output->panel_view || !sh_output->panel_surface)
+ 		return;
+ 
+-	output = sh_output->output;
+-	pos = output->pos;
+-	shell = sh_output->shell;
++	sh_output->panel_offset.c = panel_calculate_offset(sh_output,
++							   sh_output->panel_hidden);
++	pos = weston_coord_global_add(sh_output->output->pos,
++				      sh_output->panel_offset);
++	weston_view_set_position(sh_output->panel_view, pos);
++}
+ 
+-	if (!weston_surface_has_content(es))
++static void panel_update_animation(struct shell_output *sh_output);
++
++static void
++panel_slide_done(struct weston_view_animation *animation, void *data)
++{
++	struct shell_output *sh_output = data;
++
++	sh_output->panel_animation = NULL;
++	if (sh_output->panel_shutting_down)
++		return;
++
++	sh_output->panel_hidden = sh_output->panel_animation_target_hidden;
++	panel_update_base_position(sh_output);
++	panel_update_animation(sh_output);
++}
++
++static void
++panel_update_animation(struct shell_output *sh_output)
++{
++	struct desktop_shell *shell = sh_output->shell;
++	struct weston_coord base, target;
++	int dx, dy;
++
++	if (!shell->panel_autohide || !sh_output->panel_surface ||
++	    !sh_output->panel_view)
++		return;
++
++	if (sh_output->panel_animation)
++		return;
++
++	if (sh_output->panel_want_hidden == sh_output->panel_hidden) {
++		panel_update_base_position(sh_output);
++		return;
++	}
++
++	panel_update_base_position(sh_output);
++	base = panel_calculate_offset(sh_output, sh_output->panel_hidden);
++	target = panel_calculate_offset(sh_output, sh_output->panel_want_hidden);
++	dx = (int)(target.x - base.x);
++	dy = (int)(target.y - base.y);
++
++	sh_output->panel_animation_target_hidden = sh_output->panel_want_hidden;
++	sh_output->panel_animation =
++		weston_move_run(sh_output->panel_view, dx, dy, 0.0, 1.0,
++				false, panel_slide_done, sh_output);
++	if (!sh_output->panel_animation) {
++		sh_output->panel_hidden = sh_output->panel_animation_target_hidden;
++		panel_update_base_position(sh_output);
++	}
++}
++
++static void
++panel_slide_cancel(struct shell_output *sh_output)
++{
++	if (!sh_output->panel_animation)
+ 		return;
+ 
++	sh_output->panel_shutting_down = true;
++	weston_view_animation_destroy(sh_output->panel_animation);
++	sh_output->panel_shutting_down = false;
++	sh_output->panel_animation = NULL;
++}
++
++static bool
++panel_pointer_is_hovered(struct shell_output *sh_output,
++			 struct weston_pointer *pointer)
++{
++	struct desktop_shell *shell = sh_output->shell;
++	struct weston_output *output = sh_output->output;
++	struct weston_surface *surface = sh_output->panel_surface;
++	double x = pointer->pos.c.x;
++	double y = pointer->pos.c.y;
++	double ox = output->pos.c.x;
++	double oy = output->pos.c.y;
++	double ow = output->width;
++	double oh = output->height;
++	double pw, ph;
++
++	if (!surface || !sh_output->panel_view)
++		return false;
++	if (x < ox || x >= ox + ow || y < oy || y >= oy + oh)
++		return false;
++
++	pw = surface->width;
++	ph = surface->height;
++
+ 	switch (shell->panel_position) {
+ 	case WESTON_DESKTOP_SHELL_PANEL_POSITION_TOP:
+-	case WESTON_DESKTOP_SHELL_PANEL_POSITION_LEFT:
+-		sh_output->panel_offset.c = weston_coord(0, 0);
+-		break;
++		return y < oy + ph;
+ 	case WESTON_DESKTOP_SHELL_PANEL_POSITION_BOTTOM:
+-		sh_output->panel_offset.c =
+-			weston_coord(0, output->height - es->height);
+-		break;
++		return y >= oy + oh - ph;
++	case WESTON_DESKTOP_SHELL_PANEL_POSITION_LEFT:
++		return x < ox + pw;
+ 	case WESTON_DESKTOP_SHELL_PANEL_POSITION_RIGHT:
+-		sh_output->panel_offset.c =
+-			weston_coord(output->width - es->width, 0);
+-		break;
++		return x >= ox + ow - pw;
+ 	default:
+-		unreachable("unknown panel position");
+-		break;
++		return false;
+ 	}
++}
++
++static void
++shell_update_panel_autohide(struct desktop_shell *shell,
++			    struct weston_pointer *pointer)
++{
++	struct shell_output *sh_output;
++
++	if (!shell->panel_autohide)
++		return;
++
++	if (!pointer) {
++		struct weston_seat *seat;
++
++		wl_list_for_each(seat, &shell->compositor->seat_list, link) {
++			pointer = weston_seat_get_pointer(seat);
++			if (pointer)
++				break;
++		}
++	}
++
++	wl_list_for_each(sh_output, &shell->output_list, link) {
++		if (!sh_output->panel_surface || !sh_output->panel_view)
++			continue;
++		if (pointer)
++			sh_output->panel_want_hidden =
++				!panel_pointer_is_hovered(sh_output, pointer);
++		panel_update_animation(sh_output);
++	}
++}
++
++static void
++panel_committed(struct weston_surface *es,
++		struct weston_coord_surface new_origin)
++{
++	struct shell_output *sh_output = es->committed_private;
++	struct desktop_shell *shell;
++
++	/* The output was destroyed before the panel was committed */
++	if (!sh_output)
++		return;
++
++	shell = sh_output->shell;
++
++	if (!weston_surface_has_content(es))
++		return;
+ 
+ 	if (!weston_surface_is_mapped(es)) {
+ 		weston_surface_map(es);
+@@ -2773,8 +2955,8 @@
+ 	}
+ 
+ 	assert(sh_output->panel_view);
+-	pos = weston_coord_global_add(output->pos, sh_output->panel_offset);
+-	weston_view_set_position(sh_output->panel_view, pos);
++	panel_update_base_position(sh_output);
++	shell_update_panel_autohide(shell, NULL);
+ }
+ 
+ static void
+@@ -2783,6 +2965,7 @@
+ 	struct shell_output *output =
+ 	    container_of(listener, struct shell_output, panel_surface_listener);
+ 
++	panel_slide_cancel(output);
+ 	wl_list_remove(&output->panel_surface_listener.link);
+ 	output->panel_surface = NULL;
+ 	output->panel_view = NULL;
+@@ -4422,6 +4605,7 @@
+ 		shell_for_each_layer(shell, shell_output_changed_move_layer, NULL);
+ 	}
+ 
++	panel_slide_cancel(shell_output);
+ 	if (shell_output->panel_surface) {
+ 		wl_list_remove(&shell_output->panel_surface_listener.link);
+ 		shell_output->panel_surface->committed_private = NULL;

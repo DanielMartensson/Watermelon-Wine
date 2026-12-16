@@ -31,6 +31,18 @@ do_install:append() {
     # oe-core's weston.ini comments the whole section out: give it one whose path is empty
     grep -q '^\[input-method\]' "$INI" || printf '\n[input-method]\npath=\n' >> "$INI"
 
+    # The built-in desktop-shell panel slides off-screen unless the pointer is
+    # over its strip at the edge of the output (weston_%.bbappend carries the
+    # compositor patch that reads this key). meta-st's weston.ini already has
+    # a [shell] section; oe-core's comments the section out, so add one there.
+    if ! grep -q '^panel-autohide=' "$INI"; then
+        if grep -q '^\[shell\]$' "$INI"; then
+            sed -i -e '/^\[shell\]$/a panel-autohide=true' "$INI"
+        else
+            printf '\n[shell]\npanel-autohide=true\n' >> "$INI"
+        fi
+    fi
+
     # The pointer needs a theme the compositor can open. libwayland-cursor falls
     # back to the name "default" when XCURSOR_THEME is unset and then looks for
     # /usr/share/icons/default/cursors; this image carries the images in Adwaita
