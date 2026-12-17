@@ -49,6 +49,17 @@ do_install:append() {
     # (the -cursors package), so give that name a directory to resolve to.
     install -d "${D}${datadir}/icons"
     ln -sfn Adwaita "${D}${datadir}/icons/default"
+
+    # The seat's keyboard is Swedish: set the XKB layout in weston.ini where
+    # the stock file carries one (us), and add a [keyboard] section if it has
+    # none. xkeyboard-config on the image already ships the se layout.
+    if grep -q '^keymap_layout=' "$INI"; then
+        sed -i -e 's,^keymap_layout=.*,keymap_layout=se,' "$INI"
+    elif grep -q '^\[keyboard\]$' "$INI"; then
+        sed -i -e '/^\[keyboard\]$/a keymap_layout=se' "$INI"
+    else
+        printf '\n[keyboard]\nkeymap_layout=se\n' >> "$INI"
+    fi
 }
 
 # The default-theme symlink is this package's file: without this line do_package
