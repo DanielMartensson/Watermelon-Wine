@@ -72,6 +72,16 @@ CORE_IMAGE_EXTRA_INSTALL:append = " \
     glibc-gconv-cp1252 \
 "
 
+# kodi-addons-iptvsimple is the IPTV Simple PVR client: the add-on that turns
+# an M3U playlist into Kodi's live-TV list. It is built by meta-embedded-apps
+# because Kodi's mirrors carry no Linux binary build of this binary add-on.
+# The channel list itself is generated on the seat's card under /gamedata/iptv
+# and never committed here, and the settings naming that file are written with
+# the rootfs post-process below.
+CORE_IMAGE_EXTRA_INSTALL:append = " \
+    kodi-addons-iptvsimple \
+"
+
 # The fteqw launcher this layer writes has a default tree, and that tree is
 # LibreQuake: README.md of recipes-games/fteqw line 13, "/usr/bin/fteqw  the
 # launcher this recipe writes; default = the LibreQuake tree", and the same file
@@ -108,7 +118,21 @@ CORE_IMAGE_EXTRA_INSTALL:append = " \
 # 1000 on the target ("owned by uid 1000 ... doesn't match any user/group on
 # target"). The text is a heredoc because neither ${THISDIR} nor ${LAYERDIR} is
 # set when an image task function runs - both expand to nothing there.
-rootfs_kodi_gst_rule() {
+#
+# The add-on package can carry pvr.iptvsimple's own payload, but not the seat's
+# choice of playlist: that path belongs to the seat user's userdata too, and a
+# generated card file is not part of the repository. The instance file below is
+# the settings file Kodi's own value loader reads for instance 1: version 2 is
+# the current value format, and only m3uPathType and m3uPath have to be written
+# because every other setting starts from the add-on's own default.
+#
+# Kodi's system add-on manifest is written after dpkg has installed the kodi
+# package. The IPTV add-on package cannot own that manifest as well, or dpkg
+# reports a file conflict with kodi, and Kodi creates the row for a newly
+# discovered add-on during its own database sync: an optional entry makes that
+# row enabled once, without a hand-made database row that would later override a
+# user's disabled choice.
+rootfs_kodi_seat_config() {
     install -d ${IMAGE_ROOTFS}/home/weston/.kodi/userdata
     cat > ${IMAGE_ROOTFS}/home/weston/.kodi/userdata/playercorefactory.xml <<'KODIRULE'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -119,9 +143,11 @@ rootfs_kodi_gst_rule() {
      a core in this player against 77% in Kodi's own player.
 
      Local films are matched by extension. A live stream (the IPTV playlist's
-     HLS address, or any remote mp4) is matched by internetstream. A plugin://
-     item - the YouTube add-on's own pages - and a pvr:// item stay with Kodi's
-     player, because kodi-gst-player is handed an address, not a plugin tree. -->
+     HLS address, or any remote mp4) is matched by internetstream. Kodi reads a
+     PVR row's real stream address into the item's dynamic path before the player
+     is chosen, so an IPTV channel counts as that live stream and is handed to
+     this player. Only a plugin:// item stays with Kodi: a plugin is a tree of
+     add-on calls, not an address this player can be launched with. -->
 <playercorefactory>
   <players>
     <player name="KodiGstPlayer" type="ExternalPlayer" audio="false" video="true">
@@ -141,9 +167,23 @@ rootfs_kodi_gst_rule() {
   </rules>
 </playercorefactory>
 KODIRULE
+    install -d ${IMAGE_ROOTFS}/home/weston/.kodi/userdata/addon_data/pvr.iptvsimple
+    cat > ${IMAGE_ROOTFS}/home/weston/.kodi/userdata/addon_data/pvr.iptvsimple/instance-settings-1.xml <<'KODIIPTV'
+<?xml version="1.0" encoding="UTF-8"?>
+<settings version="2">
+  <setting id="m3uPathType">0</setting>
+  <setting id="m3uPath">/gamedata/iptv/sweden-france.m3u8</setting>
+</settings>
+KODIIPTV
+    if [ -f ${IMAGE_ROOTFS}/usr/share/kodi/system/addon-manifest.xml ] && \
+       ! grep -q '<addon optional="true">pvr.iptvsimple</addon>' \
+            ${IMAGE_ROOTFS}/usr/share/kodi/system/addon-manifest.xml; then
+        sed -i 's#</addons>#  <addon optional="true">pvr.iptvsimple</addon>\n</addons>#' \
+            ${IMAGE_ROOTFS}/usr/share/kodi/system/addon-manifest.xml
+    fi
     chown -R 1000:1000 ${IMAGE_ROOTFS}/home/weston/.kodi
 }
-ROOTFS_POSTPROCESS_COMMAND += "rootfs_kodi_gst_rule; "
+ROOTFS_POSTPROCESS_COMMAND += "rootfs_kodi_seat_config; "
 
 
 # A flash must not shrink the card the games live on. Measured on the seat right
