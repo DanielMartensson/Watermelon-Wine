@@ -82,6 +82,18 @@ CORE_IMAGE_EXTRA_INSTALL:append = " \
     kodi-addons-iptvsimple \
 "
 
+# Samsung TV Plus is the second live-TV list on the seat: slyguy.samsung.tv.plus
+# and the two add-ons it needs, built by meta-embedded-apps' kodi-addons-
+# samsungtvplus from the zips at slyguy.uk. It costs the image nothing to watch:
+# the add-on asks for no account and no credential, its channels are plain
+# HLS, so the resolved address goes through the same playercorefactory rule
+# as the IPTV channels and decodes on the VPU. The recipe patches out the
+# repository.slyguy import and the service's check_repo() call, so nothing
+# here can replace itself from a third-party repository at runtime.
+CORE_IMAGE_EXTRA_INSTALL:append = " \
+    kodi-addons-samsungtvplus \
+"
+
 # The fteqw launcher this layer writes has a default tree, and that tree is
 # LibreQuake: README.md of recipes-games/fteqw line 13, "/usr/bin/fteqw  the
 # launcher this recipe writes; default = the LibreQuake tree", and the same file
