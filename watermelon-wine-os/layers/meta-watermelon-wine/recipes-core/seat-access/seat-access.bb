@@ -19,15 +19,33 @@ SRC_URI = " \
 
 S = "${UNPACKDIR}"
 
-# The MAC that pins the seat's Ethernet identity is minted per bench, never
-# copied from another one: a locally administered address (first octet 02,
-# 06, ...) any bench may pick, and two benches that ever share a LAN should
-# pick different ones. Put yours in the machine conf or local.conf as
-# SEAT_MAC; the default below is a placeholder, not any board's number.
-SEAT_MAC ?= "02:00:00:00:00:01"
+# The MAC that pins the seat's Ethernet identity is minted, never copied from
+# another bench: it is derived from this build's own machine name, so two benches
+# are two DHCP clients without anyone having to remember to edit a file, and the
+# number still carries nothing about a particular board. SEAT_MAC overrides that
+# derivation - leave it empty for the derived one. A value written by hand is
+# rejected unless its six octets present it as a MAC a NIC may claim: the multicast
+# bit clear and the locally administered bit set, which is what a first octet of
+# "02", "06", "0a" or "0e" all mean.
+SEAT_MAC ?= ""
+SEAT_MAC_SEED ?= "${MACHINE}"
 
 do_install:append() {
-	sed -i "s/@SEAT_MAC@/${SEAT_MAC}/" \
+	local mac h
+	if [ -n "${SEAT_MAC}" ]; then
+		mac="${SEAT_MAC}"
+	else
+		h=$(printf '%s' "${SEAT_MAC_SEED}" | md5sum | cut -c1-10)
+		mac="02:$(printf '%s' "$h" | sed 's/../&:/g; s/:$//')"
+	fi
+	case "$mac" in
+		[0-9a-f][26ae]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]) ;;
+		*)
+			echo "SEAT_MAC=[$mac] is not a MAC a NIC may claim: six octets whose first octet has the multicast bit clear and the locally administered bit set."
+			exit 1
+			;;
+	esac
+	sed -i "s/@SEAT_MAC@/$mac/" \
 		${D}${sysconfdir}/systemd/network/10-seat-mac.link
 }
 
