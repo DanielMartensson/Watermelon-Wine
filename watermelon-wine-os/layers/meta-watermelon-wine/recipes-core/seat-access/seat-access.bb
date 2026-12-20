@@ -1,6 +1,6 @@
 SUMMARY = "Deterministic access to the Watermelon Wine seat"
-DESCRIPTION = "Root authorized key, stable Ethernet identity and a fixed hostname \
-so the seat can be reached after a flash without console work."
+DESCRIPTION = "Stable Ethernet identity, a fixed hostname and a boot line \
+so the seat can be reached after a flash without console work. No key material and nothing naming one particular bench lives in this layer."
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 
@@ -11,7 +11,6 @@ SYSTEMD_PACKAGES = "${PN}"
 SYSTEMD_SERVICE:${PN} = "seat-net-report.service"
 
 SRC_URI = " \
-    file://authorized_keys \
     file://10-seat-mac.link \
     file://no-mac-suffix.conf \
     file://seat-net-report \
@@ -20,11 +19,26 @@ SRC_URI = " \
 
 S = "${UNPACKDIR}"
 
+# The MAC that pins the seat's Ethernet identity is minted per bench, never
+# copied from another one: a locally administered address (first octet 02,
+# 06, ...) any bench may pick, and two benches that ever share a LAN should
+# pick different ones. Put yours in the machine conf or local.conf as
+# SEAT_MAC; the default below is a placeholder, not any board's number.
+SEAT_MAC ?= "02:00:00:00:00:01"
+
+do_install:append() {
+	sed -i "s/@SEAT_MAC@/${SEAT_MAC}/" \
+		${D}${sysconfdir}/systemd/network/10-seat-mac.link
+}
+
 do_install() {
-	# The seat's test scripts log in as root over dropbear; the key is the
-	# laptop's seat-key, the same key that reaches the build host.
-	install -d -m 0700 ${D}/root/.ssh
-	install -m 0600 ${S}/authorized_keys ${D}/root/.ssh/authorized_keys
+	# No key material lives here. Whoever sits at this bench keeps their own
+	# public key on the desk and puts it in place after a flash:
+	#	ssh root@SEAT 'install -d -m 700 /root/.ssh'
+	#	cat ~/seat-keys/authorized_keys | ssh root@SEAT 'cat > /root/.ssh/authorized_keys'
+	# so the image ships the vendor's own access and this layer says nothing
+	# about who holds a key to it, while the seat still answers ssh the moment
+	# Ethernet is up.
 
 	# networkd reads its own directory, which nothing in this recipe has
 	# created yet in the image root: the link file below is the first thing
@@ -52,7 +66,6 @@ do_install() {
 }
 
 FILES:${PN} = " \
-    /root/.ssh/authorized_keys \
     ${sysconfdir}/systemd/network/10-seat-mac.link \
     ${sysconfdir}/systemd/system/st-hostname.service.d/no-mac-suffix.conf \
     /usr/libexec/seat-net-report \

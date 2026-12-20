@@ -1,5 +1,7 @@
 # The seat has no MAC in OTP (u-boot reports "No valid MAC address found"), so
-# the kernel invents a new random address on every boot. Pin one address to
+# the kernel invents a new random address on every boot. Pin one address - this
+# layer's own, minted per bench from SEAT_MAC and never one measured off a
+# particular board - to the stm32-dwmac instance instead. Pin one address to
 # the stm32-dwmac instance instead: DHCP then sees the same client across
 # flashes. Nothing here assigns an address: the seat takes its address from DHCP
 # (the drop-in that used to name a fixed one left the layer with that decision), and
@@ -9,5 +11,5 @@
 Path=platform-482c0000.ethernet
 
 [Link]
-MACAddress=<a MAC this layer mints per bench>
+MACAddress=@SEAT_MAC@
 Name=end0

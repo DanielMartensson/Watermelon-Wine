@@ -12,9 +12,9 @@ network, users, what goes into the root filesystem - lives here.
 
 | Fact | Value |
 | --- | --- |
-| hostname | `watermelon-wine`, MAC `<a MAC this layer mints per bench>` (a locally administered address, so DHCP mints the peer id) |
-| address | DHCP only, no static lease: from the LAN's gateway `192.168.1.x` the board answers as `192.168.1.x`, and that number is a lease, not a setting |
-| ssh | dropbear is the daemon, `~/.ssh/authorized_keys` on the board's own user; measured 8 ms to a fresh `sshd` handshake once Ethernet is right |
+| hostname | `watermelon-wine`; the Ethernet MAC the seat presents is minted by this layer per bench, so no hardware identity of mine travels in this record |
+| address | DHCP only, no static lease: the board answers somewhere inside the router's own `/24`, and that number is a lease, not a setting |
+| ssh | dropbear is the daemon, and the key that authorises the root account is kept on the desk, never in this layer; measured 8 ms to a fresh `sshd` handshake once Ethernet is right |
 | Weston session | user `weston`, uid/gid 1000, `XDG_RUNTIME_DIR=/home/weston`, and the Wayland socket in that directory is named **`wayland-1`**, so an ssh shell that keeps the default `wayland-0` gets `Couldn't initialize SDL: wayland not available` |
 | root filesystem | 4.2 GB partition, 1.9 GB used, 2.2 GB free; the game data lives on `/gamedata`, an 8 GiB partition of its own, whose payload this layer builds at that size (5.7 GiB filesystem, 5.68 GiB after the fix) |
 
