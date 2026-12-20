@@ -8,3 +8,10 @@ watermelon-wine-os/cache/
 watermelon-wine-os/*.log
 
 watermelon-wine-os/$BUILDDIR/
+
+# The yocto workspace the sources are fetched into, and the two vendor sheets
+# that are heavier than git wants: they live on the desk and are fetched again
+# when a round needs them, they do not travel with the repository.
+watermelon-wine-os/yocto/
+schematics/STM32MP257-DK.pdf
+schematics/STM32MP257F-EV1.pdf
