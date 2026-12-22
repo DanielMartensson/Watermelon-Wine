@@ -60,8 +60,26 @@ do_install:append() {
     else
         printf '\n[keyboard]\nkeymap_layout=se\n' >> "$INI"
     fi
+
+    # The desktop background. The vendor ships its own picture at the same path
+    # (ST30739_background-1920x1080.png in /usr/share/weston/backgrounds) and
+    # names it in [shell] background-image=, with background-type=scale-crop
+    # already beside it; the seat wears this layer's photograph through the same
+    # key instead. The key is replaced rather than added, because desktop-shell
+    # reads one background-image for the shell and a second line would only
+    # leave file order to decide which one wins.
+    if grep -q '^background-image=' "$INI"; then
+        sed -i -e 's,^background-image=.*$,background-image=/usr/share/weston/backgrounds/watermelon-wine-1920x1080.jpg,' "$INI"
+    else
+        sed -i -e '/^\[shell\]$/a background-image=/usr/share/weston/backgrounds/watermelon-wine-1920x1080.jpg' "$INI"
+    fi
 }
 
 # The default-theme symlink is this package's file: without this line do_package
 # fails with "installed but not shipped in any package".
 FILES:${PN} += "${datadir}/icons/default"
+
+# The picture the ini now names lives in this layer's own package, so the
+# dependency has to be real: a rebuild of weston-init alone would otherwise ship
+# an ini pointing at a file no package in the image installs.
+RDEPENDS:${PN} += "watermelon-wine-wallpaper"
