@@ -81,7 +81,7 @@ Two board variants are supported:
 | `meta-st/meta-st-stm32mp-addons` | `repo` | CubeMX machine template, `mx/` machinery |
 | `meta-st/scripts` | `repo` | `envsetup.sh` |
 | **`meta-watermelon-wine`** | **this repo** | Board machines, device trees, CubeMX projects |
-| `meta-embedded-apps` | `submodule` | `opennow`, `nanobrowser`, `ytgst` recipes |
+| `meta-embedded-apps` | `submodule` | `opennow`, `nanobrowser`, `ytgst`, `gimp` recipes |
 | `meta-clang` | `submodule` | LLVM/Clang toolchain |
 | `meta-qt6` | `submodule` | Qt 6 (scarthgap LTS) |
 | `meta-rust-bin` | `submodule` | Prebuilt Rust host tools |
@@ -395,11 +395,12 @@ Packaged by `layers/meta-embedded-apps` and added to the image via
 | **OpenNOW** | Cloud-gaming client — Qt 6 + Rust, hardware video decode |
 | **NanoBrowser** | Minimal QtWebEngine/QML browser |
 | **YtGst** | YouTube client — GStreamer + yt-dlp, V4L2 decode |
+| **GIMP** | Image editor — GTK 3 talking to Weston directly, no X11: drawing, selections, filters and export run through its own PDB |
 
 Build them individually with:
 
 ```bash
-bitbake opennow nanobrowser ytgst
+bitbake opennow nanobrowser ytgst gimp
 ```
 
 ### The decode backend is machine-specific
