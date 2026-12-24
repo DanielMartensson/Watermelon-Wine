@@ -81,7 +81,7 @@ Two board variants are supported:
 | `meta-st/meta-st-stm32mp-addons` | `repo` | CubeMX machine template, `mx/` machinery |
 | `meta-st/scripts` | `repo` | `envsetup.sh` |
 | **`meta-watermelon-wine`** | **this repo** | Board machines, device trees, CubeMX projects |
-| `meta-embedded-apps` | `submodule` | `opennow`, `nanobrowser`, `ytgst`, `gimp` recipes |
+| `meta-embedded-apps` | `submodule` | `opennow`, `nanobrowser`, `ytgst`, `gimp`, `mtpaint`, `featherpad`, `gnumeric`, `octave`, `pdfcraft` recipes |
 | `meta-clang` | `submodule` | LLVM/Clang toolchain |
 | `meta-qt6` | `submodule` | Qt 6 (scarthgap LTS) |
 | `meta-rust-bin` | `submodule` | Prebuilt Rust host tools |
@@ -214,8 +214,28 @@ without hardware acceleration.
 **Install the applications** (optional but usually wanted):
 
 ```bash
-IMAGE_INSTALL:append = " opennow nanobrowser ytgst"
+IMAGE_INSTALL:append = " opennow nanobrowser ytgst gimp mtpaint featherpad gnumeric octave"
 ```
+
+`pdfcraft` builds and installs cleanly too, but its CLI is the largest
+thing this layer carries; leave it out of the image and install the package
+on the board when the PDF work is wanted, or add it and watch the rootfs
+size.
+
+**For GNU Octave, enable Fortran in the compiler.** The toolchain here
+builds C and C++ only by default, and Octave's configure stops at
+`configure: error: a Fortran compiler is required to build Octave` before
+it looks at any library. Add
+
+```bash
+FORTRAN:forcevariable = ",fortran"
+```
+
+That builds `gfortran`, `libgfortran` and `libquadmath`, and because it
+changes the compiler's sysroot, every C/C++ package in the image is rebuilt
+once. It is a one-time cost; see
+`layers/meta-embedded-apps/recipes-extended/octave/PROOF.md` for what it
+was measured against.
 
 **Set parallelism.** Default to a conservative value and raise it only if the
 build stays within RAM:
@@ -396,11 +416,16 @@ Packaged by `layers/meta-embedded-apps` and added to the image via
 | **NanoBrowser** | Minimal QtWebEngine/QML browser |
 | **YtGst** | YouTube client — GStreamer + yt-dlp, V4L2 decode |
 | **GIMP** | Image editor — GTK 3 talking to Weston directly, no X11: drawing, selections, filters and export run through its own PDB |
+| **mtPaint** | Pixel paint program — 28 C files on GTK 3 and libpng; indexed palette or 24-bit, channels, layers; the lightest of the seat's drawing tools |
+| **FeatherPad** | Qt 6 text and code editor — its X11 workspace path switched off, hunspell for spell check |
+| **Gnumeric** | Spreadsheet — sheet arithmetic on its own GOffice library; `ssconvert` and `ssgrep` work without a compositor |
+| **GNU Octave** | Numerical language, command-line interpreter on this board — linear algebra through LAPACK, transforms through FFTW, `mkoctfile` for compiled functions |
+| **PdfCraft** | PDF desk suite in Rust — read, render, extract text, edit pages, combine, split, audit, scripted automation and PKCS-12 signing; CLI only so far, no viewer window |
 
 Build them individually with:
 
 ```bash
-bitbake opennow nanobrowser ytgst gimp
+bitbake opennow nanobrowser ytgst gimp mtpaint featherpad gnumeric octave pdfcraft
 ```
 
 ### The decode backend is machine-specific

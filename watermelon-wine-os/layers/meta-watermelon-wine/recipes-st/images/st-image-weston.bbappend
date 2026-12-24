@@ -197,6 +197,22 @@ KODIIPTV
 }
 ROOTFS_POSTPROCESS_COMMAND += "rootfs_kodi_seat_config; "
 
+# The seat's session runs in the C locale until the image names one: systemd
+# takes LANG from /etc/locale.conf for every service and user manager, and
+# this image had no such file, so weston's environment (and every program
+# started from its panel) carried LANG=C with the ANSI_X3.4-1968 charset.
+# Qt 6 says so on every start:
+#   Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+#   Qt depends on a UTF-8 locale, but has failed to switch to one.
+# (measured with FeatherPad 1.6.5 before this line existed). The locale data is
+# already on the image - meta-st's st-image-weston.bb sets IMAGE_LINGUAS to
+# "en-us" and glibc-binary-localedata-en-us installs /usr/lib/locale/en_US - so
+# the default locale is all that is missing.
+rootfs_seat_locale() {
+    printf 'LANG=en_US.UTF-8\n' > ${IMAGE_ROOTFS}/etc/locale.conf
+}
+ROOTFS_POSTPROCESS_COMMAND += "rootfs_seat_locale; "
+
 
 # A flash must not shrink the card the games live on. Measured on the seat right
 # after flashing this round's previous raw: /gamedata mounted, `df -h /gamedata`
