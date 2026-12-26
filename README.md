@@ -217,10 +217,15 @@ without hardware acceleration.
 IMAGE_INSTALL:append = " opennow nanobrowser ytgst gimp mtpaint featherpad gnumeric octave"
 ```
 
-`pdfcraft` builds and installs cleanly too, but its CLI is the largest
-thing this layer carries; leave it out of the image and install the package
-on the board when the PDF work is wanted, or add it and watch the rootfs
-size.
+`pdfcraft` builds and installs cleanly too, and it is the largest thing
+this layer carries: its command-line half is 64 626 840 B and its viewer
+window 179 417 616 B. Leave both out of the image and install the two
+packages on the board when the PDF work is wanted; with the window installed
+the rootfs sits at 4.2 G total, 3.3 G used, 633 M free (85 %). The desktop
+entry the window package installs sets `PDFCRAFT_RENDERER=gl`, which is the
+renderer this board's driver will open a window with - what each half is
+measured to do on the seat is written out in
+`layers/meta-embedded-apps/recipes-support/pdfcraft/PROOF.md`.
 
 **For GNU Octave, enable Fortran in the compiler.** The toolchain here
 builds C and C++ only by default, and Octave's configure stops at
@@ -419,8 +424,8 @@ Packaged by `layers/meta-embedded-apps` and added to the image via
 | **mtPaint** | Pixel paint program — 28 C files on GTK 3 and libpng; indexed palette or 24-bit, channels, layers; the lightest of the seat's drawing tools |
 | **FeatherPad** | Qt 6 text and code editor — its X11 workspace path switched off, hunspell for spell check |
 | **Gnumeric** | Spreadsheet — sheet arithmetic on its own GOffice library; `ssconvert` and `ssgrep` work without a compositor |
-| **GNU Octave** | Numerical language, command-line interpreter on this board — linear algebra through LAPACK, transforms through FFTW, `mkoctfile` for compiled functions |
-| **PdfCraft** | PDF desk suite in Rust — read, render, extract text, edit pages, combine, split, audit, scripted automation and PKCS-12 signing; CLI only so far, no viewer window |
+| **GNU Octave** | Numerical language, command-line interpreter on this board — linear algebra through LAPACK, transforms through FFTW, plots drawn by the gnuplot toolkit installed with it (its vector path works; its raster path wants Ghostscript, which this image does not carry) |
+| **PdfCraft** | PDF desk suite in Rust — a command-line half and a viewer window; read, render, extract text, edit pages, combine, split, audit, scripted automation and PKCS-12 signing, and the window's packaged desktop entry names the renderer this board's driver accepts |
 
 Build them individually with:
 
@@ -477,6 +482,9 @@ from the FLEXGEN range.
 | **OOM in qtwebengine / V8** | Nested WebEngineCore build has no job cap — set `WEBENGINE_CORE_JOBS = "-j2"` in `conf/local.conf`. |
 | **Cargo build of opennow fails** | crates.io must be reachable during `do_compile`. |
 | **`repo sync` fails partway** | It is resumable — just run it again. |
+| **`pdfcraft` window dies with a segfault on the board** | Its `wgpu` path finds the VeriSilicon Vulkan adapter, paints nothing, and dies in the driver. The desktop entry the package installs sets `PDFCRAFT_RENDERER=gl`, the path that stays up. Both runs are written out in `layers/meta-embedded-apps/recipes-support/pdfcraft/PROOF.md`. |
+| **`dpkg` on the board says `lzma error: compressed data is corrupt`** | Only for the largest packages, and only on the board: the deb in `DEBDIR` is intact (identical `md5sum`, unpacks on the build host). Repack the same tree with `dpkg-deb --build -Zgzip` on the build host and install that file. |
+| **Octave writes no PNG or EPS plot** | Its raster print path hands the figure to Ghostscript, which this image does not install. `-dsvg` goes through gnuplot's cairo terminal and works. |
 
 ---
 
