@@ -81,7 +81,7 @@ Two board variants are supported:
 | `meta-st/meta-st-stm32mp-addons` | `repo` | CubeMX machine template, `mx/` machinery |
 | `meta-st/scripts` | `repo` | `envsetup.sh` |
 | **`meta-watermelon-wine`** | **this repo** | Board machines, device trees, CubeMX projects |
-| `meta-embedded-apps` | `submodule` | `opennow`, `nanobrowser`, `ytgst`, `gimp`, `mtpaint`, `featherpad`, `gnumeric`, `octave`, `pdfcraft` recipes |
+| `meta-embedded-apps` | `submodule` | `opennow`, `nanobrowser`, `ytgst`, `gimp`, `mtpaint`, `featherpad`, `gnumeric`, `pdfcraft` recipes |
 | `meta-clang` | `submodule` | LLVM/Clang toolchain |
 | `meta-qt6` | `submodule` | Qt 6 (scarthgap LTS) |
 | `meta-rust-bin` | `submodule` | Prebuilt Rust host tools |
@@ -214,7 +214,7 @@ without hardware acceleration.
 **Install the applications** (optional but usually wanted):
 
 ```bash
-IMAGE_INSTALL:append = " opennow nanobrowser ytgst gimp mtpaint featherpad gnumeric octave"
+IMAGE_INSTALL:append = " opennow nanobrowser ytgst gimp mtpaint featherpad gnumeric"
 ```
 
 `pdfcraft` builds and installs cleanly too, and it is the largest thing
@@ -232,20 +232,6 @@ this board's Vulkan driver with a core dump. What each half is measured to do
 on the seat - including the pixel counts showing the page painted - is written
 out in `layers/meta-embedded-apps/recipes-support/pdfcraft/PROOF.md`.
 
-**For GNU Octave, enable Fortran in the compiler.** The toolchain here
-builds C and C++ only by default, and Octave's configure stops at
-`configure: error: a Fortran compiler is required to build Octave` before
-it looks at any library. Add
-
-```bash
-FORTRAN:forcevariable = ",fortran"
-```
-
-That builds `gfortran`, `libgfortran` and `libquadmath`, and because it
-changes the compiler's sysroot, every C/C++ package in the image is rebuilt
-once. It is a one-time cost; see
-`layers/meta-embedded-apps/recipes-extended/octave/PROOF.md` for what it
-was measured against.
 
 **Set parallelism.** Default to a conservative value and raise it only if the
 build stays within RAM:
@@ -429,13 +415,12 @@ Packaged by `layers/meta-embedded-apps` and added to the image via
 | **mtPaint** | Pixel paint program — 28 C files on GTK 3 and libpng; indexed palette or 24-bit, channels, layers; the lightest of the seat's drawing tools |
 | **FeatherPad** | Qt 6 text and code editor — its X11 workspace path switched off, hunspell for spell check |
 | **Gnumeric** | Spreadsheet — sheet arithmetic on its own GOffice library; `ssconvert` and `ssgrep` work without a compositor |
-| **GNU Octave** | Numerical language, command-line interpreter on this board — linear algebra through LAPACK, transforms through FFTW, plots drawn by the gnuplot toolkit installed with it (its vector path works; its raster path wants Ghostscript, which this image does not carry; its Qt front end is not built here, and the only half missing for it is a desktop `libGL.so`, since Qt 6.11.3 itself is already in the image) |
 | **PdfCraft** | PDF desk suite in Rust — a command-line half and a viewer window; read, render, extract text, edit pages, combine, split, audit, scripted automation and PKCS-12 signing, and the window paints on the panel once the renderer this board's driver can open is chosen — which `/usr/bin/pdfcraft` does for you |
 
 Build them individually with:
 
 ```bash
-bitbake opennow nanobrowser ytgst gimp mtpaint featherpad gnumeric octave pdfcraft
+bitbake opennow nanobrowser ytgst gimp mtpaint featherpad gnumeric pdfcraft
 ```
 
 ### The decode backend is machine-specific
@@ -489,7 +474,6 @@ from the FLEXGEN range.
 | **`repo sync` fails partway** | It is resumable — just run it again. |
 | **`pdfcraft` dies with a segfault on the board** | Its default `wgpu` path finds the VeriSilicon Vulkan adapter, reaches its first UI pass, and then dies inside the driver (exit 139, a core kept per attempt); `WGPU_BACKEND` and `WGPU_POWER_PREF` change nothing. The fix is already in the package: the desktop entry sets `Environment=PDFCRAFT_RENDERER=gl`, and in this layer `/usr/bin/pdfcraft` is a wrapper that defaults the same variable and fills in the compositor environment for a shell that came over ssh, so a plain `pdfcraft` opens the window that stays up. Set `PDFCRAFT_RENDERER=wgpu` to have the other half anyway. Both runs, and the pixel counts showing the page painted, are written out in `layers/meta-embedded-apps/recipes-support/pdfcraft/PROOF.md`. |
 | **`dpkg` on the board says `lzma error: compressed data is corrupt`** | Only for the largest packages, and only on the board: the deb in `DEBDIR` is intact (identical `md5sum`, unpacks on the build host). Repack the same tree with `dpkg-deb --build -Zgzip` on the build host and install that file. |
-| **Octave writes no PNG or EPS plot** | Its raster print path hands the figure to Ghostscript, which this image does not install. `-dsvg` goes through gnuplot's cairo terminal and works. |
 
 ---
 
