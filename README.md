@@ -81,7 +81,7 @@ Two board variants are supported:
 | `meta-st/meta-st-stm32mp-addons` | `repo` | CubeMX machine template, `mx/` machinery |
 | `meta-st/scripts` | `repo` | `envsetup.sh` |
 | **`meta-watermelon-wine`** | **this repo** | Board machines, device trees, CubeMX projects |
-| `meta-embedded-apps` | `submodule` | `opennow`, `nanobrowser`, `ytgst`, `gimp`, `mtpaint`, `featherpad`, `gnumeric`, `pdfcraft` recipes |
+| `meta-embedded-apps` | `submodule` | `opennow`, `nanobrowser`, `ytgst`, `gimp`, `mtpaint`, `featherpad`, `gnumeric`, `pdfcraft`, `discordo` recipes |
 | `meta-clang` | `submodule` | LLVM/Clang toolchain |
 | `meta-qt6` | `submodule` | Qt 6 (scarthgap LTS) |
 | `meta-rust-bin` | `submodule` | Prebuilt Rust host tools |
@@ -214,7 +214,7 @@ without hardware acceleration.
 **Install the applications** (optional but usually wanted):
 
 ```bash
-IMAGE_INSTALL:append = " opennow nanobrowser ytgst gimp mtpaint featherpad gnumeric"
+IMAGE_INSTALL:append = " opennow nanobrowser ytgst gimp mtpaint featherpad gnumeric discordo"
 ```
 
 `pdfcraft` builds and installs cleanly too, and it is the largest thing
@@ -416,11 +416,12 @@ Packaged by `layers/meta-embedded-apps` and added to the image via
 | **FeatherPad** | Qt 6 text and code editor — its X11 workspace path switched off, hunspell for spell check |
 | **Gnumeric** | Spreadsheet — sheet arithmetic on its own GOffice library; `ssconvert` and `ssgrep` work without a compositor |
 | **PdfCraft** | PDF desk suite in Rust — a command-line half and a viewer window; read, render, extract text, edit pages, combine, split, audit, scripted automation and PKCS-12 signing, and the window paints on the panel once the renderer this board's driver can open is chosen — which `/usr/bin/pdfcraft` does for you |
+| **Discordo** | Discord client in a terminal — Go TUI, login by password, QR code or token; voice compiled in and using the seat's PipeWire/ALSA audio stack |
 
 Build them individually with:
 
 ```bash
-bitbake opennow nanobrowser ytgst gimp mtpaint featherpad gnumeric pdfcraft
+bitbake opennow nanobrowser ytgst gimp mtpaint featherpad gnumeric pdfcraft discordo
 ```
 
 ### The decode backend is machine-specific
